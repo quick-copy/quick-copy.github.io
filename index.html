@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>コピー</title>
+    <style>
+        html {
+            font-family: sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            background: #eeeeee;
+        }
+
+        .main {
+            margin: 5px;
+            border: 1px solid gray;
+            padding: 10px;
+            background: white;
+        }
+
+        .bt {
+            color: black;
+            -webkit-appearance: none;
+            background: linear-gradient(#ffffff, #cccccc);
+            border-radius: 99px;
+            display: block;
+            width: 90%;
+            margin: 10px auto;
+            padding: 10px;
+            box-shadow: 1px 1px 3px 0 black;
+            border: 1px solid gray;
+            font-size: 21px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .bt:active {
+            background: gray;
+        }
+
+        .bt2 {
+            color: white;
+            -webkit-appearance: none;
+            background: gray;
+            border-radius: 5px;
+            display: inline-block;
+            padding: 5px 10px;
+            margin: 5px;
+            border: 1px solid black;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .bt2:active {
+            background: lightgray;
+        }
+
+        #ta {
+            border: 1px solid black;
+            background-color: #eeeeee;
+            display: block;
+            margin: 5px auto;
+            width: 90%;
+            height: 5em;
+            font-size: 16px;
+        }
+
+        .r {
+            text-align: right;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="main">
+        <textarea id="ta"></textarea>
+        <button id="copyBtn" class="bt" type="button" onclick="doCopy()">コピー</button>
+    </div>
+    <div class="r">
+        <button class="bt2" type="button" onclick="saveLink()">保存</button>
+    </div>
+
+    <script>
+        const ta = $('ta');
+        const copyBtn = $('copyBtn');
+        const param = getparam();
+        if (param['s']) {
+            ta.value = decodeURIComponent(param['s']);
+        }
+        function doCopy() {
+            if (typeof navigator.clipboard === 'object') {
+                navigator.clipboard.writeText(ta.value).then(() => {
+                    showCopyFeedback();
+                }).catch(err => {
+                    console.error('Copy failed', err);
+                    fallbackCopy();
+                });
+            } else {
+                fallbackCopy();
+            }
+        }
+        function fallbackCopy() {
+            ta.focus();
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showCopyFeedback();
+            } catch (err) {
+                alert("コピーに失敗しました。");
+            }
+        }
+        function showCopyFeedback() {
+            const originalText = copyBtn.innerText;
+            copyBtn.innerText = "コピーしました！";
+            copyBtn.style.background = "linear-gradient(#ccffcc, #99ff99)";
+            
+            setTimeout(() => {
+                copyBtn.innerText = originalText;
+                copyBtn.style.background = "";
+            }, 1500);
+        }
+        function saveLink() {
+            const baseUrl = window.location.origin + window.location.pathname;
+            const newUrl = baseUrl + "?s=" + encodeURIComponent(ta.value);
+            window.history.replaceState({}, '', newUrl);
+            alert("保存できました。\nこのページをブックマークに追加すれば\n同じ文章がコピーできます.");
+        }
+        function $(id) {
+            return document.getElementById(id);
+        }
+        function getparam() {
+            const search = window.location.search;
+            const params = {};
+            new URLSearchParams(search).forEach((value, key) => {
+                params[key] = value;
+            });
+            return params;
+        }
+    </script>
+</body>
+
+</html>
