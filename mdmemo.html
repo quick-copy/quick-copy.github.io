@@ -1,0 +1,763 @@
+<!doctype html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>mdMemo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+            background: #f4f5f7;
+            color: #222;
+            min-height: 100vh;
+            min-height: 100dvh;
+            overflow-x: hidden;
+        }
+
+        header {
+            background: #2c3e50;
+            color: white;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header h1 {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        #genre-select {
+            padding: 3px;
+            border-radius: 3px;
+            font-size: 14px;
+        }
+
+        main {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            padding: 16px;
+            width: 100%;
+            max-width: 1600px;
+            margin: 0 auto;
+            overflow-x: hidden;
+        }
+
+        .panel {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            padding: 16px;
+            min-width: 0;
+            width: 100%;
+        }
+
+        #editor-panel {
+            display: none;
+        }
+
+        #editor-panel.active {
+            display: block;
+        }
+
+        /* 横長（≥ 900px） */
+        @media (min-width: 900px) {
+            main {
+                flex-direction: row;
+            }
+
+            #list-panel {
+                flex: 0 0 320px;
+                min-width: 0;
+            }
+
+            #editor-panel.active {
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+        }
+
+        /* 超ワイド（≥ 1400px） */
+        @media (min-width: 1400px) {
+            main {
+                max-width: 1400px;
+            }
+        }
+
+        .panel h2 {
+            font-size: 16px;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .list-item {
+            padding: 10px 12px;
+            border-bottom: 1px solid #f0f0f0;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: background 0.15s;
+        }
+
+        .list-item:hover {
+            background: #f7f9fc;
+        }
+
+        .list-item .title {
+            font-weight: 600;
+            font-size: 14px;
+            word-break: break-word;
+        }
+
+        .list-item .meta {
+            font-size: 12px;
+            color: #888;
+            margin-top: 4px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            color: #555;
+            margin-bottom: 4px;
+        }
+
+        #title-input {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 14px;
+            margin-bottom: 12px;
+            font-family: inherit;
+        }
+
+        #content-input {
+            width: 100%;
+            min-height: 260px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 14px;
+            font-family: "Courier New", monospace;
+            resize: vertical;
+            line-height: 1.5;
+        }
+
+        #preview {
+            min-height: 120px;
+            padding: 10px;
+            border: 1px dashed #ccc;
+            border-radius: 4px;
+            background: #fafafa;
+            margin-bottom: 12px;
+            overflow-x: auto;
+            line-height: 1.6;
+        }
+
+        #preview pre {
+            background: #222;
+            color: #eee;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 13px;
+        }
+
+        #preview code {
+            background: #eef;
+            padding: 1px 4px;
+            border-radius: 3px;
+            font-family: "Courier New", monospace;
+        }
+
+        #preview pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        #preview ul,
+        #preview ol {
+            padding-left: 0;
+            margin: 0.5em 0;
+            list-style-position: inside;
+        }
+
+        #preview li {
+            margin: 0.2em 0;
+        }
+
+        #preview ul ul,
+        #preview ul ol,
+        #preview ol ul,
+        #preview ol ol {
+            padding-left: 2em;
+            list-style-position: outside;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 8px 14px;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        button.primary {
+            background: #3498db;
+            color: white;
+        }
+
+        button.primary:hover {
+            background: #2980b9;
+        }
+
+        button.secondary {
+            background: #ecf0f1;
+            color: #333;
+        }
+
+        button.secondary:hover {
+            background: #dfe6e9;
+        }
+
+        button.danger {
+            background: #e74c3c;
+            color: white;
+        }
+
+        button.danger:hover {
+            background: #c0392b;
+        }
+
+        #new-btn {
+            background: #27ae60;
+            color: white;
+            padding: 8px 14px;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            margin-top: 12px;
+            width: 100%;
+        }
+
+        #new-btn:hover {
+            background: #1e8449;
+        }
+
+        #status {
+            font-size: 12px;
+            color: #888;
+            margin-top: 8px;
+            min-height: 16px;
+        }
+
+        .hint {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 8px;
+        }
+
+        .error {
+            color: #e74c3c;
+        }
+    </style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.18.1/dist/katex.min.css">
+</head>
+
+<body>
+    <header>
+        <h1>📝 mdMemo</h1>
+        <div>
+            <select id="genre-select">
+                <option value="1" selected>Memo</option>
+                <option value="2">Documents</option>
+                <option value="3">Other</option>
+            </select>
+        </div>
+    </header>
+
+    <main>
+        <section id="list-panel" class="panel">
+            <h2>
+                <span>一覧</span>
+                <button id="refresh-btn" class="secondary" style="padding:4px 10px;font-size:12px;">更新</button>
+            </h2>
+            <div id="list"></div>
+            <button id="new-btn">＋ 新規作成</button>
+            <div id="status"></div>
+        </section>
+
+        <section id="editor-panel" class="panel">
+            <h2>
+                <span id="editor-title">新規作成</span>
+                <button id="close-btn" class="secondary" style="padding:4px 10px;font-size:12px;">閉じる</button>
+            </h2>
+            <label for="title-input">タイトル</label>
+            <input id="title-input" type="text" placeholder="タイトルを入力" />
+            <label for="content-input">本文（Markdown）</label>
+            <div class="hint">
+                <button id="preview-toggle" class="secondary" style="padding:2px 8px;font-size:12px;">プレビュー切替</button>
+            </div>
+            <div id="preview" style="display:none;"></div>
+            <textarea id="content-input" placeholder="Markdown で入力"></textarea>
+            <div class="btn-row" style="margin-top:12px;">
+                <button id="delete-btn" class="danger" style="display:none;">削除</button>
+                <button id="cancel-btn" class="secondary">キャンセル</button>
+                <button id="save-btn" class="primary">保存</button>
+            </div>
+        </section>
+    </main>
+
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.18.1/dist/katex.min.js"></script>
+    <script type="module">
+        import { marked } from "https://cdn.jsdelivr.net/npm/marked@18.3.0/+esm";
+        import DOMPurify from 'https://cdn.jsdelivr.net/npm/dompurify@3.5.0/+esm'
+
+        // ─── 設定 ───
+        const STORAGE_KEY = "markdown-memo-indexDB";
+        const params = new URLSearchParams(location.search);
+        let genre_id = Number(params.get("genre")) || 1;
+
+        let db = null;
+
+        // ─── DOM ───
+        const genreSelect = document.getElementById("genre-select");
+        const refreshBtn = document.getElementById("refresh-btn");
+        const newBtn = document.getElementById("new-btn");
+        const listEl = document.getElementById("list");
+        const listPanel = document.getElementById("list-panel");
+        const statusEl = document.getElementById("status");
+
+        const editorPanel = document.getElementById("editor-panel");
+        const editorTitle = document.getElementById("editor-title");
+        const closeBtn = document.getElementById("close-btn");
+        const cancelBtn = document.getElementById("cancel-btn");
+        const saveBtn = document.getElementById("save-btn");
+        const deleteBtn = document.getElementById("delete-btn");
+        const titleInput = document.getElementById("title-input");
+        const contentInput = document.getElementById("content-input");
+        const previewEl = document.getElementById("preview");
+        const previewToggle = document.getElementById("preview-toggle");
+
+        genreSelect.value = String(genre_id);
+
+        let editingId = null; // null なら新規、数値なら更新
+        let previewMode = false;
+
+        // indexDBを初期化しdbを返す
+        function initDB(dbname) {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(dbname, 1);
+                request.onerror = (event) => {
+                    console.error("IndexedDB open error:", request.error);
+                    reject(request.error);
+                };
+                request.onsuccess = (event) => {
+                    db = request.result;
+                    db.onversionchange = () => {
+                        db.close();
+                        location.reload();
+                    };
+                    db.onerror = (event) => {
+                        console.error("IndexedDB error:", db.error);
+                    };
+                    resolve(db);
+                };
+                request.onupgradeneeded = (event) => {
+                    db = request.result;
+                    const objectStore = db.createObjectStore(STORAGE_KEY, {
+                        keyPath: "id",
+                        autoIncrement: true
+                    });
+                    objectStore.createIndex("genreid", "genreid", { unique: false });
+                    objectStore.createIndex("created_at", "created_at", { unique: false });
+                    objectStore.createIndex("idx_id_and_dt", ["genreid", "created_at"], { unique: false });
+                };
+            });
+        }
+        
+        function addZero(n) {
+            return String(n).padStart(2, "0");
+        }
+        // データ新規登録・変更(新規登録時idはnull)
+        function upsertDatabase(id, title, content) {
+            return new Promise((resolve, reject) => {
+               if (!db) reject(new Error("db is not ready"));
+                const transaction = db.transaction(STORAGE_KEY, "readwrite");
+                const store = transaction.objectStore(STORAGE_KEY);
+                const now = new Date();
+                const now_string =
+                    `${now.getFullYear()}-${addZero(now.getMonth() + 1)}-${addZero(now.getDate())} ` +
+                    `${addZero(now.getHours())}:${addZero(now.getMinutes())}`;
+                const record = { genreid: genre_id, title, content, created_at: now_string };
+                if (id !== null && id !== undefined) record.id = id;  // 更新時は id を含む
+                const req = store.put(record);
+                req.onsuccess = () => resolve(now_string);
+                req.onerror = () => reject(req.error);
+            });
+        }
+        // データ一覧を取得：created_atの降順（新しい順）
+        function listDatabase() {
+            return new Promise((resolve, reject) => {
+               if (!db) reject(new Error("db is not ready"));
+                const transaction = db.transaction(STORAGE_KEY, "readonly");
+                const store = transaction.objectStore(STORAGE_KEY);
+                const results = [];
+                // WHERE id=genre_id ORDER BY create_at DESC
+                const index = store.index("idx_id_and_dt");
+                const range = IDBKeyRange.bound(
+                    [genre_id, ""],
+                    [genre_id, "\uFFFF"],
+                    false,
+                    false
+                );
+                // nextで昇順、prevで降順
+                const cursorRequest = index.openCursor(range, "prev");
+
+                cursorRequest.onerror = () => {
+                    reject(new Error(`Cursor error: ${cursorRequest.error.message}`));
+                };
+                cursorRequest.onsuccess = (event) => {
+                    const cursor = event.target.result;
+                    if (cursor) {
+                        // 現在の値を配列に追加
+                        results.push(cursor.value);
+                        cursor.continue();  // 次のレコードに進む
+                    } else {
+                        resolve(results);
+                    }
+                };
+            });
+        }
+        // 対象idのデータを一件取得
+        function getDatabase(id) {
+            return new Promise((resolve, reject) => {
+               if (!db) reject(new Error("db is not ready"));
+                const transaction = db.transaction(STORAGE_KEY, "readonly");
+                const store = transaction.objectStore(STORAGE_KEY);
+                const getRequest = store.get(Number(id));
+                getRequest.onerror = () => {
+                    reject(new Error(`Request error: ${getRequest.error.message}`));
+                };
+                getRequest.onsuccess = () => {
+                    if (!getRequest.result) reject(new Error("not found"));
+                    resolve(getRequest.result);
+                };
+            });
+        }
+        // 対象idのデータを1件削除
+        function deleteDatabase(id) {
+            return new Promise((resolve, reject) => {
+                if (!db) reject(new Error("db is not ready"));
+                const transaction = db.transaction(STORAGE_KEY, "readwrite");
+                const store = transaction.objectStore(STORAGE_KEY);
+                const deleteRequest = store.delete(Number(id));
+                deleteRequest.onerror = () => {
+                    reject(new Error("Delete Request error"));
+                };
+                deleteRequest.onsuccess = () => {
+                    resolve();
+                };
+            });
+        }
+
+        // ─── markdown 描画 (marked → DOMPurify → KaTeX) ───
+        function renderMarkdown(md) {
+            const raw = marked.parse(md || "", { breaks: true });
+            const clean = DOMPurify.sanitize(raw, {
+                ALLOWED_TAGS: [
+                    "p", "div", "span", "a", "strong", "em", "code", "pre",
+                    "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6",
+                    "blockquote", "br", "hr",
+                    "table", "thead", "tbody", "tfoot", "tr", "td", "th",
+                    "img", "b", "i", "u", "small", "mark",
+                ],
+                ALLOWED_ATTR: ["href", "src", "alt", "title", "align"],
+            });
+            const container = document.createElement("div");
+            container.innerHTML = clean;
+            if (window.renderMathInElement) {
+                renderMathInElement(container, {
+                    delimiters: [
+                        { left: "$$", right: "$$", display: true },
+                        { left: "$", right: "$", display: false },
+                        { left: "\\(", right: "\\)", display: false },
+                        { left: "\\[", right: "\\]", display: true },
+                    ],
+                });
+            }
+            return container.innerHTML;
+        }
+
+        // ─── 一覧 ───
+        async function loadList() {
+            statusEl.textContent = "読み込み中...";
+            statusEl.classList.remove("error");
+            try {
+                const rows = await listDatabase();
+                renderList(Array.isArray(rows) ? rows : []);
+                statusEl.textContent = "";
+            } catch (err) {
+                statusEl.textContent = "エラー: " + err.message;
+                statusEl.classList.add("error");
+            }
+        }
+
+        function renderList(rows) {
+            listEl.innerHTML = "";
+            if (rows.length === 0) {
+                const empty = document.createElement("div");
+                empty.className = "hint";
+                empty.textContent = "投稿がありません。";
+                listEl.appendChild(empty);
+                return;
+            }
+            for (const row of rows) {
+                const item = document.createElement("div");
+                item.className = "list-item";
+                item.dataset.id = String(row.id);
+
+                const title = document.createElement("div");
+                title.className = "title";
+                title.textContent = row.title || "(無題)";
+
+                const meta = document.createElement("div");
+                meta.className = "meta";
+                const created = row.created_at ? new Date(row.created_at).toLocaleString("ja-JP") : "";
+                meta.textContent = `#${row.id} · ${created}`;
+
+                const actions = document.createElement("div");
+                actions.className = "btn-row";
+                actions.style.marginTop = "6px";
+
+                const openBtn = document.createElement("button");
+                openBtn.className = "secondary";
+                openBtn.textContent = "閲覧";
+                openBtn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    openItem(row.id, false);
+                });
+
+                const editBtn = document.createElement("button");
+                editBtn.className = "secondary";
+                editBtn.textContent = "編集";
+                editBtn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    openItem(row.id, true);
+                });
+
+                const delBtn = document.createElement("button");
+                delBtn.className = "danger";
+                delBtn.textContent = "削除";
+                delBtn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    delItem(row.id);
+                });
+
+                actions.append(openBtn, editBtn, delBtn);
+                item.append(title, meta, actions);
+                item.addEventListener("click", () => openItem(row.id, false));
+                listEl.appendChild(item);
+            }
+        }
+
+        // ─── 個別取得 → 編集/閲覧画面 ───
+        async function openItem(id, editable) {
+            editorPanel.classList.add("active");
+            updateLayout();
+            deleteBtn.style.display = editable ? "inline-block" : "none";
+            previewMode = false;
+            previewEl.style.display = "none";
+            previewToggle.style.display = "inline-block";
+            contentInput.style.display = "block";
+
+            try {
+                const row = await getDatabase(id);
+                if (!row) {
+                    alert("見つかりません。");
+                    editorPanel.classList.remove("active");
+                    return;
+                }
+                if (editable) {
+                    editingId = id;
+                    editorTitle.textContent = `編集 (#${id})`;
+                    titleInput.value = row.title || "";
+                    contentInput.value = row.content || "";
+                    titleInput.disabled = false;
+                    contentInput.disabled = false;
+                    saveBtn.style.display = "inline-block";
+                } else {
+                    editingId = null;
+                    editorTitle.textContent = `閲覧 (#${id})`;
+                    titleInput.value = row.title || "";
+                    contentInput.value = row.content || "";
+                    titleInput.disabled = true;
+                    contentInput.disabled = true;
+                    saveBtn.style.display = "none";
+                    // 閲覧モードはプレビューを常時表示
+                    previewMode = true;
+                    previewEl.style.display = "block";
+                    previewEl.innerHTML = renderMarkdown(row.content || "");
+                    previewToggle.style.display = "none";
+                    contentInput.style.display = "none";
+                }
+            } catch (err) {
+                alert("取得エラー: " + err.message);
+                editorPanel.classList.remove("active");
+            }
+        }
+
+        // ─── 新規 ───
+        function newPost() {
+            editorPanel.classList.add("active");
+            updateLayout();
+            deleteBtn.style.display = "none";
+            previewMode = false;
+            previewEl.style.display = "none";
+            previewToggle.style.display = "inline-block";
+            contentInput.style.display = "block";
+            titleInput.disabled = false;
+            contentInput.disabled = false;
+            saveBtn.style.display = "inline-block";
+            editingId = null;
+            editorTitle.textContent = "新規作成";
+            titleInput.value = "";
+            contentInput.value = "";
+            titleInput.focus();
+        }
+
+        // ─── 保存 ───
+        async function save() {
+            const title = titleInput.value.trim();
+            const content = contentInput.value;
+            if (!title) {
+                alert("タイトルを入力してください。");
+                return;
+            }
+            saveBtn.disabled = true;
+            statusEl.textContent = "保存中...";
+            statusEl.classList.remove("error");
+            try {
+                await upsertDatabase(editingId, title, content);
+                editorPanel.classList.remove("active");
+                statusEl.textContent = "保存しました。";
+                await loadList();
+                setTimeout(() => { statusEl.textContent = ""; }, 1500);
+            } catch (err) {
+                statusEl.textContent = "保存エラー: " + err.message;
+                statusEl.classList.add("error");
+            } finally {
+                saveBtn.disabled = false;
+            }
+        }
+
+        // ─── 削除 ───
+        async function delItem(id) {
+            editorPanel.classList.remove("active");
+            if (!confirm(`#${id} を削除しますか？`)) return;
+            try {
+                await deleteDatabase(id);
+            } catch (err) {
+                alert("削除エラー: " + err.message);
+            } finally {
+                await loadList();
+            }
+        }
+
+        // ─── プレビュー切替 ───
+        previewToggle.addEventListener("click", () => {
+            previewMode = !previewMode;
+            if (previewMode) {
+                previewEl.style.display = "block";
+                previewEl.innerHTML = renderMarkdown(contentInput.value || "");
+                previewToggle.textContent = "編集モードに戻す";
+            } else {
+                previewEl.style.display = "none";
+                previewToggle.textContent = "プレビュー切替";
+            }
+        });
+
+        contentInput.addEventListener("input", () => {
+            if (previewMode) {
+                previewEl.innerHTML = renderMarkdown(contentInput.value || "");
+            }
+        });
+
+        // ─── ジャンル切替 ───
+        genreSelect.addEventListener("change", () => {
+            const g = Number(genreSelect.value) || 1;
+            genre_id = g;
+            params.set("genre", String(g));
+            history.replaceState(null, "", "?" + params.toString());
+            editorPanel.classList.remove("active");
+            loadList();
+        });
+
+        // 編集パネルの開閉時に一覧の幅を制御
+        function updateLayout() {
+            const isActive = editorPanel.classList.contains("active");
+            if (window.innerWidth >= 900) {
+                // 横長: display をリセット
+                listPanel.style.display = "block";
+                listPanel.style.flex = "0 0 320px";
+            } else {
+                listPanel.style.display = "block";
+                listPanel.style.flex = "";
+            }
+        }
+
+        function openEditor() {
+            editorPanel.classList.add("active");
+            updateLayout();
+            editorPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+
+        function closeEditor() {
+            editorPanel.classList.remove("active");
+            updateLayout();
+        }
+
+        // ─── ボタン ───
+        refreshBtn.addEventListener("click", loadList);
+        newBtn.addEventListener("click", newPost);
+        saveBtn.addEventListener("click", save);
+        closeBtn.addEventListener("click", closeEditor);
+        cancelBtn.addEventListener("click", closeEditor);
+        deleteBtn.addEventListener("click", () => {
+            if (editingId !== null) delItem(editingId);
+        });
+
+        // 画面幅が変化した時にレイアウトを再計算
+        window.addEventListener("resize", updateLayout);
+
+        // ─── 初期 ───
+        (async () => {
+            await initDB("mdBBS"); // ← 追加
+            loadList();
+        })();
+    </script>
+</body>
+
+</html>
