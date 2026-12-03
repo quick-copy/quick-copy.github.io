@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Quest 3D Breakout</title>
+    <script src="https://aframe.io"></script>
+    <script>
+      AFRAME.registerComponent('breakout-game', {
+        init: function () {
+          this.ball = document.querySelector('#ball');
+          this.paddle = document.querySelector('#paddle');
+          this.statusText = document.querySelector('#status-text');
+          this.blockContainer = document.querySelector('#blocks');
+
+          // コート（壁）の境界サイズ
+          this.bounds = {
+            minX: -1.8, maxX: 1.8,
+            minY: 0.4,  maxY: 2.6,
+            minZ: -5.5, maxZ: 0.2 // maxZを超えるとミス
+          };
+
+          this.blocks = [];
+          this.isPlaying = false;
+
+          // コントローラーのトリガー、または画面クリックで開始・リスタート
+          window.addEventListener('triggerdown', () => this.startGame());
+          window.addEventListener('click', () => this.startGame());
+
+          this.createBlocks();
+          this.resetBall();
+        },
+
+        createBlocks: function () {
+          // 既存のブロックをクリア
+          this.blocks.forEach(b => b.el.parentNode && b.el.parentNode.removeChild(b.el));
+          this.blocks = [];
+
+          const colors = ['#FF595E', '#FFCA3A', '#8AC926', '#1982C4', '#6A4C93'];
+          const cols = 3; // 横
+          const rows = 3; // 縦
+          const layers = 2; // 奥行き
+
+          for (let z = 0; z < layers; z++) {
+            for (let y = 0; y < rows; y++) {
+              for (let x = 0; x < cols; x++) {
+                const bx = (x - 1) * 0.9;
+                const by = 1.2 + y * 0.45;
+                const bz = -3.8 - z * 0.7;
+
+                const el = document.createElement('a-box');
+                el.setAttribute('position', `${bx} ${by} ${bz}`);
+                el.setAttribute('width', '0.75');
+                el.setAttribute('height', '0.32');
+                el.setAttribute('depth', '0.32');
+                el.setAttribute('color', colors[(y + z) % colors.length]);
+                this.blockContainer.appendChild(el);
+
+                this.blocks.push({
+                  el: el,
+                  x: bx, y: by, z: bz,
+                  w: 0.75, h: 0.32, d: 0.32,
+                  active: true
+                });
+              }
+            }
+          }
+        },
+
+        resetBall: function () {
+          this.ballPos = new THREE.Vector3(0, 1.3, -1.5);
+          this.ballVel = new THREE.Vector3(0.015, 0.018, -0.045);
+          this.ball.object3D.position.copy(this.ballPos);
+        },
+
+        startGame: function () {
+          if (this.isPlaying) return;
+          if (this.blocks.every(b => !b.active)) {
+            this.createBlocks();
+          }
+          this.resetBall();
+          this.isPlaying = true;
+          this.statusText.setAttribute('value', '');
+        },
+
+        tick: function (time, timeDelta) {
+          if (!this.isPlaying) return;
+
+          // フレームレート差を吸収（60fps基準）
+          const dt = Math.min(timeDelta / 16.67, 2.0);
+          this.ballPos.addScaledVector(this.ballVel, dt);
+
+          const r = 0.1; // ボールの半径
+
+          // 1. 壁との跳ね返り判定
+          if (this.ballPos.x - r < this.bounds.minX) {
+            this.ballPos.x = this.bounds.minX + r;
+            this.ballVel.x *= -1;
+          } else if (this.ballPos.x + r > this.bounds.maxX) {
+            this.ballPos.x = this.bounds.maxX - r;
+            this.ballVel.x *= -1;
+          }
+
+          if (this.ballPos.y - r < this.bounds.minY) {
+            this.ballPos.y = this.bounds.minY + r;
+            this.ballVel.y *= -1;
+          } else if (this.ballPos.y + r > this.bounds.maxY) {
+            this.ballPos.y = this.bounds.maxY - r;
+            this.ballVel.y *= -1;
+          }
+
+          if (this.ballPos.z - r < this.bounds.minZ) {
+            this.ballPos.z = this.bounds.minZ + r;
+            this.ballVel.z *= -1;
+          }
+
+          // 手前に落としすぎたらミス
+          if (this.ballPos.z > this.bounds.maxZ) {
+            this.isPlaying = false;
+            this.statusText.setAttribute('value', 'MISS!\nTrigger / Click to Retry');
+            return;
+          }
+
+          // 2. パドル（右手ラケット）との衝突判定
+          const paddleWorldPos = new THREE.Vector3();
+          this.paddle.object3D.getWorldPosition(paddleWorldPos);
+
+          const dxP = Math.abs(this.ballPos.x - paddleWorldPos.x);
+          const dyP = Math.abs(this.ballPos.y - paddleWorldPos.y);
+          const dzP = Math.abs(this.ballPos.z - paddleWorldPos.z);
+
+          if (dxP < 0.35 && dyP < 0.25 && dzP < 0.18 && this.ballVel.z > 0) {
+            this.ballVel.z = -Math.abs(this.ballVel.z) * 1.02; // 少し加速して奥へ返す
+            // 当たった位置に応じて横・縦の角度を少しつける
+            this.ballVel.x += (this.ballPos.x - paddleWorldPos.x) * 0.08;
+            this.ballVel.y += (this.ballPos.y - paddleWorldPos.y) * 0.08;
+            this.pulseController();
+          }
+
+          // 3. ブロックとの衝突判定
+          let activeCount = 0;
+          for (let i = 0; i < this.blocks.length; i++) {
+            const b = this.blocks[i];
+            if (!b.active) continue;
+            activeCount++;
+
+            const dx = Math.abs(this.ballPos.x - b.x);
+            const dy = Math.abs(this.ballPos.y - b.y);
+            const dz = Math.abs(this.ballPos.z - b.z);
+
+            if (dx < (b.w / 2 + r) && dy < (b.h / 2 + r) && dz < (b.d / 2 + r)) {
+              b.active = false;
+              b.el.setAttribute('visible', 'false');
+              activeCount--;
+
+              // 最も浅くめり込んだ軸の速度を反転
+              const overlapX = (b.w / 2 + r) - dx;
+              const overlapY = (b.h / 2 + r) - dy;
+              const overlapZ = (b.d / 2 + r) - dz;
+
+              if (overlapX < overlapY && overlapX < overlapZ) {
+                this.ballVel.x *= -1;
+              } else if (overlapY < overlapZ) {
+                this.ballVel.y *= -1;
+              } else {
+                this.ballVel.z *= -1;
+              }
+              break;
+            }
+          }
+
+          // 4. クリア判定
+          if (activeCount === 0) {
+            this.isPlaying = false;
+            this.statusText.setAttribute('value', 'STAGE CLEAR!\nTrigger / Click to Play Again');
+          }
+
+          this.ball.object3D.position.copy(this.ballPos);
+        },
+
+        pulseController: function () {
+          // 打ち返した瞬間に右コントローラーを振動させる
+          const rightHand = document.querySelector('#right-hand');
+          const gamepad = rightHand && rightHand.components['tracked-controls']?.controller?.gamepad;
+          if (gamepad && gamepad.hapticActuators && gamepad.hapticActuators[0]) {
+            gamepad.hapticActuators[0].pulse(0.7, 60);
+          }
+        }
+      });
+    </script>
+  </head>
+  <body>
+    <a-scene breakout-game>
+      <!-- 背景とライティング -->
+      <a-sky color="#121420"></a-sky>
+      <a-light type="ambient" color="#BBB"></a-light>
+      <a-light type="directional" position="1 3 2" intensity="0.8"></a-light>
+
+      <!-- プレイエリアの枠（ワイヤーフレームの箱） -->
+      <a-box position="0 1.5 -2.65" width="3.6" height="2.2" depth="5.7"
+             material="color: #4CC3D9; wireframe: true; opacity: 0.25"></a-box>
+
+      <!-- ブロック格納用コンテナ -->
+      
+
+      <!-- ボール -->
+      <a-sphere id="ball" radius="0.1" color="#FFFFFF" position="0 1.3 -1.5"></a-sphere>
+
+      <!-- 状態表示テキスト -->
+      <a-text id="status-text" value="Press Trigger to Start" align="center"
+              position="0 1.8 -2.5" width="4" color="#FFF"></a-text>
+
+      <!-- カメラとコントローラー -->
+      
+        <a-camera position="0 1.6 0"></a-camera>
+
+        <!-- 右手コントローラー＋ラケット（パドル） -->
+        
+          <a-box id="paddle" position="0 0 -0.1" width="0.55" height="0.35" depth="0.05"
+                 color="#00F5D4" opacity="0.8"></a-box>
+        
+      
+    </a-scene>
+  </body>
+</html>
