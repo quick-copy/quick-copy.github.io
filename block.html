@@ -130,7 +130,6 @@
 
           if (dxP < 0.35 && dyP < 0.25 && dzP < 0.18 && this.ballVel.z > 0) {
             this.ballVel.z = -Math.abs(this.ballVel.z) * 1.02; // 少し加速して奥へ返す
-            // 当たった位置に応じて横・縦の角度を少しつける
             this.ballVel.x += (this.ballPos.x - paddleWorldPos.x) * 0.08;
             this.ballVel.y += (this.ballPos.y - paddleWorldPos.y) * 0.08;
             this.pulseController();
@@ -152,7 +151,6 @@
               b.el.setAttribute('visible', 'false');
               activeCount--;
 
-              // 最も浅くめり込んだ軸の速度を反転
               const overlapX = (b.w / 2 + r) - dx;
               const overlapY = (b.h / 2 + r) - dy;
               const overlapZ = (b.d / 2 + r) - dz;
@@ -199,7 +197,7 @@
       <a-box position="0 1.5 -2.65" width="3.6" height="2.2" depth="5.7"
              material="color: #4CC3D9; wireframe: true; opacity: 0.25"></a-box>
 
-      <!-- ブロック格納用コンテナ -->
+      <!-- ブロック格納用コンテナ（追加） -->
       
 
       <!-- ボール -->
@@ -209,7 +207,7 @@
       <a-text id="status-text" value="Press Trigger to Start" align="center"
               position="0 1.8 -2.5" width="4" color="#FFF"></a-text>
 
-      <!-- カメラとコントローラー -->
+      <!-- カメラとコントローラー（ラッパーと右手コントローラーを追加） -->
       
         <a-camera position="0 1.6 0"></a-camera>
 
