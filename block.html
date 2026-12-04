@@ -3,27 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <title>Quest 3D Breakout</title>
-    <!-- 1. 安定版の A-Frame 1.6.0 を使用 -->
-    <script src="https://cdn.jsdelivr.net/npm/aframe@1.6.0/dist/aframe-master.min.js"></script>
-
-    <!-- 2. Questブラウザ上でJSエラーを確認するための表示スクリプト -->
-    <script>
-      window.addEventListener('error', function (e) {
-        const div = document.createElement('div');
-        div.style.cssText = 'position:fixed;top:10px;left:10px;background:rgba(200,0,0,0.9);color:#fff;padding:12px;z-index:999999;font-family:monospace;font-size:14px;max-width:90%;word-break:break-all;';
-        div.textContent = 'JS Error: ' + e.message + ' (Line: ' + e.lineno + ')';
-        document.body.appendChild(div);
-      });
-    </script>
+    <script src="https://aframe.io"></script>
 
     <script>
       AFRAME.registerComponent('breakout-game', {
         init: function () {
-          this.ball = document.querySelector('#ball');
-          this.paddle = document.querySelector('#paddle');
-          this.rightHand = document.querySelector('#right-hand');
-          this.statusText = document.querySelector('#status-text');
-          this.blockContainer = document.querySelector('#blocks');
+          this.blocks = [];
+          this.isPlaying = false;
 
           this.bounds = {
             minX: -1.8, maxX: 1.8,
@@ -31,15 +17,27 @@
             minZ: -5.5, maxZ: 0.2
           };
 
-          this.blocks = [];
-          this.isPlaying = false;
-
           this.startGame = this.startGame.bind(this);
-          // Questコントローラーのトリガー用
+          this.setupScene = this.setupScene.bind(this);
+
+          // シーン内の全要素がDOMに構築された後に実行する
+          if (this.el.hasLoaded) {
+            this.setupScene();
+          } else {
+            this.el.addEventListener('loaded', this.setupScene);
+          }
+        },
+
+        setupScene: function () {
+          this.ball = document.querySelector('#ball');
+          this.paddle = document.querySelector('#paddle');
+          this.rightHand = document.querySelector('#right-hand');
+          this.statusText = document.querySelector('#status-text');
+          this.blockContainer = document.querySelector('#blocks');
+
           if (this.rightHand) {
             this.rightHand.addEventListener('triggerdown', this.startGame);
           }
-          // 画面クリック・タップ用
           window.addEventListener('click', this.startGame);
 
           this.createBlocks();
@@ -47,7 +45,11 @@
         },
 
         createBlocks: function () {
+          if (!this.blockContainer) {
+            this.blockContainer = document.querySelector('#blocks');
+          }
           if (!this.blockContainer) return;
+
           this.blocks.forEach(b => b.el.parentNode && b.el.parentNode.removeChild(b.el));
           this.blocks = [];
 
@@ -92,9 +94,13 @@
 
         startGame: function () {
           if (this.isPlaying) return;
-          if (this.blocks.every(b => !b.active)) {
+          // ブロックが0個、または全て破壊済みの場合は再生成する
+          if (this.blocks.length === 0 || this.blocks.every(b => !b.active)) {
             this.createBlocks();
           }
+          // それでもブロックが作れなかった場合は開始しない
+          if (this.blocks.length === 0) return;
+
           this.resetBall();
           this.isPlaying = true;
           if (this.statusText) {
@@ -208,7 +214,6 @@
     </script>
   </head>
   <body>
-    <!-- 3. ローディング画面を無効化 -->
     <a-scene breakout-game loading-screen="enabled: false">
       <a-sky color="#121420"></a-sky>
       <a-light type="ambient" color="#BBB"></a-light>
