@@ -624,6 +624,7 @@
                     previewToggle.style.display = "none";
                     contentInput.style.display = "none";
                 }
+                editorPanel.scrollIntoView({ behavior: "smooth", block: "start" }); 
             } catch (err) {
                 alert("取得エラー: " + err.message);
                 editorPanel.classList.remove("active");
@@ -647,6 +648,7 @@
             editorTitle.textContent = "新規作成";
             titleInput.value = "";
             contentInput.value = "";
+            editorPanel.scrollIntoView({ behavior: "smooth", block: "start" }); 
             titleInput.focus();
         }
 
@@ -730,12 +732,6 @@
             }
         }
 
-        function openEditor() {
-            editorPanel.classList.add("active");
-            updateLayout();
-            editorPanel.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-
         function closeEditor() {
             editorPanel.classList.remove("active");
             updateLayout();
@@ -756,7 +752,7 @@
 
         // ─── 初期 ───
         (async () => {
-            await initDB("mdBBS"); // ← 追加
+            await initDB("mdBBS");
             loadList();
         })();
     </script>
