@@ -12,6 +12,10 @@
                 this.isPlaying = false;
                 this.stage = 0; // 現在のステージ（0始まり）
                 this.ballR = 0.09; // 現在のボルの半径
+                this.continues = 10; // 残りのコンテニュー回数
+                this.continuesMax = 10; // コンテニューの最大回数（1ランあたり）
+                this.state = 'idle'; // idle | playing | missed | cleared | gameover
+                this.statusUntil = 0; // ステージ表示の消去時刻 (performance.now() のms)
 
                 // ステージ定義：進むほどブロックが増え、ブロック・球は小さくなり、速度は上がる
                 this.stages = [
@@ -125,26 +129,65 @@
             startGame: function () {
                 if (this.isPlaying) return;
 
-                // すべてのブロックがなくなった＝ステージクリア → 進行（最終ステージなら1から再開）
-                const allBlocksGone = this.blocks.length > 0 && this.blocks.every(b => !b.active);
-                if (allBlocksGone) {
+                if (this.state === 'idle') {
+                    // 初回の開始：コンテュー10回からスタート
+                    this.continues = this.continuesMax;
+                    this.state = 'playing';
+                    this.resetBall();
+                    this.showStageBanner();
+                    this.isPlaying = true;
+                } else if (this.state === 'cleared') {
+                    // ステージクリア → 進行
                     if (this.stage >= this.stages.length - 1) {
-                        this.stage = 0; // ALL CLEAR 後 → ステージ1に戻す
+                        // ALL CLEAR → 新しいラン（ステージ1へ、コンテューをリセット）
+                        this.stage = 0;
+                        this.continues = this.continuesMax;
                     } else {
-                        this.stage++; // 次のステージへ
+                        this.stage++; // 同じラン内なのでコンテューは継続
                     }
-                }
-                // ミスの場合は同じステージのまま
-
-                this.createBlocks();
-                this.resetBall();
-                this.isPlaying = true;
-                if (this.statusText) {
-                    this.statusText.setAttribute('value', `Stage ${this.stage + 1} / ${this.stages.length}`);
+                    this.createBlocks();
+                    this.resetBall();
+                    this.state = 'playing';
+                    this.showStageBanner();
+                    this.isPlaying = true;
+                } else if (this.state === 'missed') {
+                    // ミス → コンテューで続行、またはゲームオーバー
+                    if (this.continues > 0) {
+                        this.continues--;
+                        this.resetBall(); // ブロックはそのままに
+                        this.state = 'playing';
+                        if (this.statusText) this.statusText.setAttribute('value', '');
+                        this.isPlaying = true;
+                    } else {
+                        this.state = 'gameover'; // 次のトリガーでステージ1から再開
+                    }
+                } else if (this.state === 'gameover') {
+                    // ゲームオーバー → ステージ1から再開（新しいラン）
+                    this.stage = 0;
+                    this.continues = this.continuesMax;
+                    this.createBlocks();
+                    this.resetBall();
+                    this.state = 'playing';
+                    this.showStageBanner();
+                    this.isPlaying = true;
                 }
             },
 
+            showStageBanner: function () {
+                if (this.statusText) {
+                    this.statusText.setAttribute('value', `Stage ${this.stage + 1} / ${this.stages.length}`);
+                }
+                // 数秒後に消す
+                this.statusUntil = performance.now() + 3000;
+            },
+
             tick: function (time, timeDelta) {
+                // ステージ表示は数秒後に消す（ミス／クリア等の持続表示はここで消されない）
+                if (this.statusUntil && performance.now() >= this.statusUntil) {
+                    this.statusUntil = 0;
+                    if (this.statusText) this.statusText.setAttribute('value', '');
+                }
+
                 // 右手コントローラーの位置を取得して手前のバー(Z=-1.2)を動かす
                 if (this.rightHand && this.paddle) {
                     const handPos = this.rightHand.object3D.position;
@@ -182,11 +225,17 @@
                     this.ballVel.z *= -1;
                 }
 
-                // 手前に落としすぎたらミス
+                // 手前に落としすぎたらミス（ブロックはそのままにコンテニューで続行）
                 if (this.ballPos.z > this.bounds.maxZ) {
                     this.isPlaying = false;
+                    this.state = 'missed';
+                    this.statusUntil = 0; // ステージ表示のタイマーを取消
                     if (this.statusText) {
-                        this.statusText.setAttribute('value', 'MISS!\nTrigger / Click to Retry');
+                        if (this.continues > 0) {
+                            this.statusText.setAttribute('value', `MISS!\nContinue ×${this.continues}\nTrigger / Click to Retry`);
+                        } else {
+                            this.statusText.setAttribute('value', 'GAME OVER!\nTrigger / Click to Play Again');
+                        }
                     }
                     return;
                 }
@@ -238,6 +287,8 @@
                 //    カウントはループの外で残存ブロック数を数え直す）
                 if (this.blocks.every(b => !b.active)) {
                     this.isPlaying = false;
+                    this.state = 'cleared';
+                    this.statusUntil = 0; // ステージ表示のタイマーを取消
                     if (this.statusText) {
                         if (this.stage >= this.stages.length - 1) {
                             this.statusText.setAttribute('value', 'ALL CLEAR!\nTrigger / Click to Play Again');
