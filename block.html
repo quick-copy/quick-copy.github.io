@@ -176,11 +176,9 @@
                 }
 
                 // 3. ブロックとの衝突判定
-                let activeCount = 0;
                 for (let i = 0; i < this.blocks.length; i++) {
                     const b = this.blocks[i];
                     if (!b.active) continue;
-                    activeCount++;
 
                     const dx = Math.abs(this.ballPos.x - b.x);
                     const dy = Math.abs(this.ballPos.y - b.y);
@@ -189,7 +187,6 @@
                     if (dx < (b.w / 2 + r) && dy < (b.h / 2 + r) && dz < (b.d / 2 + r)) {
                         b.active = false;
                         b.el.setAttribute('visible', 'false');
-                        activeCount--;
 
                         const overlapX = (b.w / 2 + r) - dx;
                         const overlapY = (b.h / 2 + r) - dy;
@@ -206,8 +203,9 @@
                     }
                 }
 
-                // 4. クリア判定
-                if (activeCount === 0) {
+                // 4. クリア判定（break でループを抜けても正確なため、
+                //    カウントはループの外で残存ブロック数を数え直す）
+                if (this.blocks.every(b => !b.active)) {
                     this.isPlaying = false;
                     if (this.statusText) {
                         this.statusText.setAttribute('value', 'STAGE CLEAR!\nTrigger / Click to Play Again');
